@@ -59,8 +59,11 @@ t=t.replace("site?id=eq.main&","site?id=eq."+ROW+"&").replace("upsert({id:'main'
 assert t.count('eq.'+ROW)==1 and t.count("{id:'"+ROW+"'")==1
 # 4. one-time content migration on top of the published row: add new projects from this build, apply the agreed order once
 OLD="function go(d){if(done)return;done=true;if(d&&d.profile)"
-assert t.count(OLD)==1
-MIG="function mig(d){try{var e=JSON.parse(document.getElementById('state').textContent),P=d.projects||[];(e.projects||[]).forEach(function(o){if(o.page&&!P.some(function(p){return p.id===o.id}))P.push(o)});if(!d.mig1){P.forEach(function(p){if(p.id==='workspace-enhancements')p.hidden=true});var ord=['tryout','onboarding','qarar-hiring-dashboard','steel-construction-tool','chatbot-vs-ai-agent'];P=P.map(function(p,i){return [p,i]}).sort(function(a,b){var x=ord.indexOf(a[0].id),y=ord.indexOf(b[0].id);x=x<0?99:x;y=y<0?99:y;return x-y||a[1]-b[1]}).map(function(a){return a[0]});d.mig1=1}d.projects=P}catch(_){}return d}\n"
-t=t.replace(OLD,MIG+"function go(d){if(done)return;done=true;if(d&&d.profile)d=mig(d);if(d&&d.profile)")
+MIG=r'''function mig(d){try{var e=JSON.parse(document.getElementById('state').textContent),P=d.projects||[];(e.projects||[]).forEach(function(o){if(o.page&&!P.some(function(p){return p.id===o.id}))P.push(o)});if(!d.mig1){P.forEach(function(p){if(p.id==='workspace-enhancements')p.hidden=true});var ord=['tryout','onboarding','qarar-hiring-dashboard','steel-construction-tool','chatbot-vs-ai-agent'];P=P.map(function(p,i){return [p,i]}).sort(function(a,b){var x=ord.indexOf(a[0].id),y=ord.indexOf(b[0].id);x=x<0?99:x;y=y<0?99:y;return x-y||a[1]-b[1]}).map(function(a){return a[0]});d.mig1=1}d.projects=P;if(!d.mig2){d.testimonials=d.testimonials||[];if(!d.testimonials.some(function(t){return t.name==='Mina Lucas'}))d.testimonials.unshift({"name": "Mina Lucas", "role": "Senior Product Designer at NICE ONE", "photo": "", "quote": "Andrew is not only great at visual design and turning ideas into real solutions, but also takes strong ownership of the entire design process. He puts effort into understanding business needs, researching user problems, and finding the right balance between both. He also makes sure to test his solutions to see if they actually work and solve real problems. I highly recommend Andrew to anyone looking for a designer who cares about solving real user problems, not just creating good-looking designs."});d.mig2=1}}catch(_){}return d}'''+'\n'
+if 'function mig(d)' in t:
+  a_=t.index('function mig(d)');b_=t.index('function go(d)',a_);t=t[:a_]+MIG+t[b_:]
+else:
+  assert t.count(OLD)==1
+  t=t.replace(OLD,MIG+"function go(d){if(done)return;done=true;if(d&&d.profile)d=mig(d);if(d&&d.profile)")
 open(out,'w').write(t);json.dump(st,open(out+'.content.json','w'),ensure_ascii=False)
 print('web build',round(len(t)/1024),'KB')
