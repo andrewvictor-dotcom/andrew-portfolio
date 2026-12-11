@@ -6289,9 +6289,12 @@ function ownerBoot(){
 /* Zizo through the site's own server (Gemini, 5 questions a day) */
 function zizoServer(input,o){
   o=o||{};
-  return fetch('/api/zizo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:input,fit:o.modelTier==='default'}),signal:o.signal})
-  .then(function(r){return r.json().catch(function(){return {fallback:true}})},function(e){if(e&&e.name==='AbortError')throw {code:'cancelled'};return {fallback:true}})
-  .then(function(j){if(!j||j.fallback||!j.text)throw {code:'not_granted'};if(o.onText)o.onText({text:j.text,delta:''});return {text:j.text,truncated:!!j.truncated}});
+  var ac=new AbortController(),late=false,fit=o.modelTier==='default';
+  if(o.signal)o.signal.addEventListener('abort',function(){ac.abort()});
+  var tm=setTimeout(function(){late=true;ac.abort()},fit?50000:28000); /* a slow answer falls back to the quick guide instead of hanging */
+  return fetch('/api/zizo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:input,fit:fit}),signal:ac.signal})
+  .then(function(r){clearTimeout(tm);return r.json().catch(function(){return {fallback:true}})},function(e){clearTimeout(tm);if(late)throw {code:'busy'};if(e&&e.name==='AbortError')throw {code:'cancelled'};return {fallback:true}})
+  .then(function(j){if(j&&j.fallback&&j.reason==='slow')throw {code:'busy'};if(!j||j.fallback||!j.text)throw {code:'not_granted'};if(o.onText)o.onText({text:j.text,delta:''});return {text:j.text,truncated:!!j.truncated}});
 }
 
 /* ---------- boot ---------- */

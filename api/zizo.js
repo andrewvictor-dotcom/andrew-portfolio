@@ -37,12 +37,13 @@ async function isOwner(req) {
   } catch (e) { return false; }
 }
 
-async function askGemini(key, model, system, contents, fit, thinking) {
-  // thinking on: Gemini also sends a short summary of its reasoning, shown as "Thought for Xs" in the chat
-  const generationConfig = { temperature: 0.6, maxOutputTokens: thinking ? (fit ? 4096 : 2048) : (fit ? 1400 : 700) };
-  generationConfig.thinkingConfig = thinking ? { includeThoughts: true } : { thinkingBudget: 0 };
+async function askGemini(key, model, system, contents, fit, thinking, ms) {
+  // speed first: ordinary questions get no thinking at all; a job-fit check gets a small, capped thinking budget
+  const generationConfig = { temperature: 0.6, maxOutputTokens: thinking ? 2600 : (fit ? 1400 : 700) };
+  generationConfig.thinkingConfig = thinking ? { thinkingBudget: 768, includeThoughts: true } : { thinkingBudget: 0 };
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
+    signal: AbortSignal.timeout(ms || (fit ? 30000 : 14000)), // never let one slow model hold the visitor
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig }),
   });
@@ -85,21 +86,26 @@ export default async function handler(req, res) {
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'unknown';
   const visitor = crypto.createHash('sha256').update(ip + '|' + (process.env.ZIZO_SALT || 'andrew-portfolio')).digest('hex').slice(0, 32);
-  const owner = await isOwner(req);
-  const g = owner ? { allowed: true, used: 0 } : await gate(visitor);
+  // check owner and daily limit at the same time instead of one after the other
+  const [owner, g0] = await Promise.all([isOwner(req), gate(visitor)]);
+  const g = owner ? { allowed: true, used: 0 } : g0;
   if (!g.allowed) return res.json({ text: g.reason === 'global' ? BUSY_TEXT : LIMIT_TEXT, limited: true });
 
   const models = [...new Set([process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter(Boolean))];
+  const t0 = Date.now(); let slow = false;
   for (const model of models) {
-    for (const thinking of [true, false]) {
+    if (Date.now() - t0 > (body.fit ? 40000 : 20000)) { slow = true; break; } // out of time: the page answers from its quick guide
+    for (const thinking of (body.fit ? [true, false] : [false])) {
       try {
-        const a = await askGemini(key, model, system, contents, !!body.fit, thinking);
+        const left = (body.fit ? 40000 : 20000) - (Date.now() - t0);
+        if (left < 1500) { slow = true; break; }
+        const a = await askGemini(key, model, system, contents, !!body.fit, thinking, Math.min(body.fit ? 30000 : 14000, left));
         if (a.status === 200 && a.text) {
           return res.json(owner ? { text: a.text, thoughts: a.thoughts || '', truncated: !!a.truncated, owner: true } : { text: a.text, thoughts: a.thoughts || '', truncated: !!a.truncated, left: Math.max(0, PER_VISITOR - (g.used || 0)) });
         }
         if (a.status !== 400 && !(a.status === 200 && thinking)) break; // 400 or an empty thinking answer: retry once without thinking
-      } catch (e) { break; }
+      } catch (e) { if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) slow = true; break; }
     }
   }
-  return res.json({ fallback: true });
+  return res.json(slow ? { fallback: true, reason: 'slow' } : { fallback: true });
 }
