@@ -37,14 +37,14 @@ async function isOwner(req) {
   } catch (e) { return false; }
 }
 
-async function askGemini(key, model, system, contents, fit, thinking, ms) {
+async function askGemini(key, model, system, contents, fit, thinking, ms, level) {
   // speed first: ordinary questions get no thinking at all; a job-fit check gets a small, capped thinking budget
   const generationConfig = { temperature: 0.6, maxOutputTokens: thinking ? 2600 : (fit ? 1400 : 700) };
   // Gemini 2.x takes a token budget (0 = off); Gemini 3 models take a thinking level instead ('minimal' is the fastest)
   const v2 = /gemini-2\./.test(model);
   generationConfig.thinkingConfig = thinking
     ? (v2 ? { thinkingBudget: 768, includeThoughts: true } : { thinkingLevel: 'low', includeThoughts: true })
-    : (v2 ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' });
+    : (v2 ? { thinkingBudget: 0 } : { thinkingLevel: level || 'minimal' });
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     signal: AbortSignal.timeout(ms || (fit ? 30000 : 14000)), // never let one slow model hold the visitor
@@ -103,9 +103,16 @@ export default async function handler(req, res) {
       try {
         const left = (body.fit ? 40000 : 20000) - (Date.now() - t0);
         if (left < 1500) { slow = true; break; }
-        const t1 = Date.now();
-        const a = await askGemini(key, model, system, contents, !!body.fit, thinking, Math.min(body.fit ? 30000 : 14000, left));
+        // the main model gets up to 9 s on a normal question, so the faster lite model still has time to answer
+        const cap = body.fit ? 30000 : (model === models[0] ? 9000 : 14000);
+        let t1 = Date.now();
+        let a = await askGemini(key, model, system, contents, !!body.fit, thinking, Math.min(cap, left));
         tried.push(model + ':' + a.status + ':' + (Date.now() - t1));
+        if (a.status === 400 && !thinking && !/gemini-2\./.test(model)) { // this model has no 'minimal' level: use 'low'
+          t1 = Date.now();
+          a = await askGemini(key, model, system, contents, !!body.fit, thinking, Math.min(cap, (body.fit ? 40000 : 20000) - (Date.now() - t0)), 'low');
+          tried.push(model + ':low:' + a.status + ':' + (Date.now() - t1));
+        }
         if (a.status === 200 && a.text) {
           const meta = { model, ms: Date.now() - t0, tried };
           return res.json(owner ? { text: a.text, thoughts: a.thoughts || '', truncated: !!a.truncated, owner: true, meta } : { text: a.text, thoughts: a.thoughts || '', truncated: !!a.truncated, left: Math.max(0, PER_VISITOR - (g.used || 0)), meta });
