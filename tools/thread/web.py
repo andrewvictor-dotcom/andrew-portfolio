@@ -11,7 +11,7 @@ assert old in ta;ta=ta.replace(old,"ag.fn=zizoServer;")
 web=la[la.index('/* ---------- web: owner login'):la.index('/* ---------- boot')]
 web=web.replace("sb.from('site').upsert({id:'main',data:state,","sb.from('site').upsert({id:'main',data:thLockedCopy(state),")
 old="if(typeof v==='string'&&/^data:image\\//.test(v))"
-assert old in web,'up'
+assert old in web or 'application\\/pdf|text' in web,'up'
 web=web.replace(old,"if(typeof v==='string'&&/^data:(image\\/|application\\/pdf|text\\/markdown)/.test(v))")
 web=web.replace(".replace('svg+xml','svg');",".replace('svg+xml','svg').replace('markdown','md');")
 assert "replace('markdown','md')" in web
@@ -34,12 +34,13 @@ lp=fn(la,'publish');tp=fn(ta,'publish')
 print(len(lp),len(tp))
 ta=ta.replace(tp,lp)
 E="'Publishing failed. Your edits are kept here, try again.'"
-assert E in ta
+if 'Publishing failed: ' not in ta:
+  assert E in ta
 ta=ta.replace(E,"'Publishing failed: '+m.slice(0,140)+'. Your edits are kept here. Send this message to Claude if it keeps happening.'")
-ta=ta.replace("var m=String(err&&(err.message||err.error)||err);","var m=String(err&&(err.message||err.error)||err);try{console.error('publish failed',err)}catch(_){}")
+if "console.error('publish failed'" not in ta:ta=ta.replace("var m=String(err&&(err.message||err.error)||err);","var m=String(err&&(err.message||err.error)||err);try{console.error('publish failed',err)}catch(_){}")
 G="var pb=$('#pubBtn');if(!admin.can)return;"
 assert G in ta
-ta=ta.replace(G,G+"if(!admin.dirty){toast('Nothing new to publish: the live site already shows everything. Change something in the editor first, then publish.');return}")
+if 'Nothing new to publish: the live' not in ta:ta=ta.replace(G,G+"if(!admin.dirty){toast('Nothing new to publish: the live site already shows everything. Change something in the editor first, then publish.');return}")
 ta=ta.replace('/* ---------- boot ----------',web+'/* ---------- boot ----------',1)
 ta=ta.replace("if(/^#p-[a-z0-9-]+$/.test(location.hash)){var hid=location.hash.slice(3);setTimeout(function(){openCaseQuiet(hid)},60)}\n(function(){","if(/^#p-[a-z0-9-]+$/.test(location.hash)){var hid=location.hash.slice(3);setTimeout(function(){openCaseQuiet(hid)},60)}\nownerBoot();\n(function(){",1)
 assert 'ownerBoot();' in ta
@@ -56,5 +57,10 @@ t=re.sub(r'<title>[^<]*</title>','<title>'+html.escape(title)+'</title>\n'+head.
 ROW='thread'
 t=t.replace("site?id=eq.main&","site?id=eq."+ROW+"&").replace("upsert({id:'main',","upsert({id:'"+ROW+"',")
 assert t.count('eq.'+ROW)==1 and t.count("{id:'"+ROW+"'")==1
+# 4. one-time content migration on top of the published row: add new projects from this build, apply the agreed order once
+OLD="function go(d){if(done)return;done=true;if(d&&d.profile)"
+assert t.count(OLD)==1
+MIG="function mig(d){try{var e=JSON.parse(document.getElementById('state').textContent),P=d.projects||[];(e.projects||[]).forEach(function(o){if(o.page&&!P.some(function(p){return p.id===o.id}))P.push(o)});if(!d.mig1){P.forEach(function(p){if(p.id==='workspace-enhancements')p.hidden=true});var ord=['tryout','onboarding','qarar-hiring-dashboard','steel-construction-tool','chatbot-vs-ai-agent'];P=P.map(function(p,i){return [p,i]}).sort(function(a,b){var x=ord.indexOf(a[0].id),y=ord.indexOf(b[0].id);x=x<0?99:x;y=y<0?99:y;return x-y||a[1]-b[1]}).map(function(a){return a[0]});d.mig1=1}d.projects=P}catch(_){}return d}\n"
+t=t.replace(OLD,MIG+"function go(d){if(done)return;done=true;if(d&&d.profile)d=mig(d);if(d&&d.profile)")
 open(out,'w').write(t);json.dump(st,open(out+'.content.json','w'),ensure_ascii=False)
 print('web build',round(len(t)/1024),'KB')

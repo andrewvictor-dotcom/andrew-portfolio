@@ -1,0 +1,69 @@
+/* ---------- problem statement (added) ---------- */
+.ps{margin-bottom:clamp(64px,9vh,116px); padding-bottom:clamp(64px,9vh,116px); border-bottom:1px solid var(--line)}
+.ps .label{display:block; margin-bottom:22px}
+.ps-say{font-family:"Newsreader",Georgia,serif; font-weight:350; font-size:clamp(1.7rem,3.3vw,2.7rem);
+  line-height:1.14; letter-spacing:-.02em; color:var(--ink); max-width:32ch; text-wrap:balance; margin:0}
+.ps-say em{font-style:italic; color:var(--ink)}
+.ps-say span{color:var(--ink-3)}
+.ps-map{position:relative; margin-top:clamp(48px,7vh,88px)}
+.ps-ends{display:flex; justify-content:space-between; font-size:11.5px; font-weight:500; letter-spacing:.19em;
+  text-transform:uppercase; color:var(--ink-3); margin-bottom:14px}
+.ps-ends .z{color:var(--ink-4)}
+.ps-track{position:relative; height:25px}
+.ps-line{position:absolute; left:0; right:0; top:12px; height:1px;
+  background:linear-gradient(90deg,var(--ink) 0%,var(--ink-3) 45%,rgba(245,244,241,.16) 100%); transform-origin:0 50%}
+.ps-a,.ps-z{position:absolute; top:7.5px; width:10px; height:10px; border-radius:50%}
+.ps-a{left:0; background:var(--ink)}
+.ps-z{right:0; border:1px dashed var(--ink-4); background:var(--ground)}
+.ps-list{list-style:none; margin:0; padding:0 0 0 clamp(40px,6vw,96px); display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(22px,2.8vw,48px); position:relative; margin-top:-25px}
+.ps-list li{position:relative; padding-top:47px}
+.ps-list li > b{position:absolute; top:0; left:0; width:25px; height:25px; border-radius:50%;
+  background:var(--ink); color:var(--ground); font:600 12px/25px "IBM Plex Sans",sans-serif; text-align:center;
+  box-shadow:0 0 0 5px var(--ground), 0 8px 20px -8px rgba(0,0,0,.85)}
+.ps-list li > b::after{content:""; position:absolute; inset:-9px; border-radius:50%; border:1px solid rgba(245,244,241,.34)}
+.ps-list li > i{position:absolute; left:12px; top:31px; width:1px; height:12px; background:var(--line)}
+.ps-list .k{display:block; font-size:11.5px; font-weight:500; letter-spacing:.17em; text-transform:uppercase; color:var(--ink-3); margin-bottom:9px}
+.ps-list strong{display:block; font-family:"Newsreader",Georgia,serif; font-weight:400; font-size:clamp(1.25rem,1.8vw,1.5rem);
+  line-height:1.2; color:var(--ink); letter-spacing:-.012em; margin-bottom:10px}
+.ps-list p{font-size:15.5px; line-height:1.6; color:var(--ink-2); max-width:34ch}
+.ps-list p b{color:var(--ink); font-weight:500}
+.ps-hmw{display:grid; grid-template-columns:1fr; gap:10px; margin-top:clamp(52px,7vh,88px); padding-top:clamp(22px,3vh,32px); border-top:1px solid var(--line-soft)}
+@media(min-width:1000px){ .ps-hmw{grid-template-columns:minmax(0,.54fr) minmax(0,1fr); gap:clamp(26px,2.8vw,48px); align-items:baseline} }
+.ps-hmw .label{margin:0}
+.ps-hmw .d3{max-width:30ch}
+.ps-cap-m{display:none; font-size:11.5px; font-weight:500; letter-spacing:.19em; text-transform:uppercase; color:var(--ink-3); padding:0 0 22px 50px; position:relative}
+.ps-cap-m::before{content:""; position:absolute; left:7.5px; top:5px; width:10px; height:10px; border-radius:50%; background:var(--ink)}
+.ps-cap-m.z{padding:26px 0 0 50px; color:var(--ink-4)}
+.ps-cap-m.z::before{top:29px; background:var(--ground); border:1px dashed var(--ink-4); box-sizing:border-box}
+@media(max-width:899px){
+  .ps-ends,.ps-track{display:none}
+  .ps-list{grid-template-columns:1fr; padding:0 0 0 0; margin-top:0; gap:0}
+  .ps-list::before{content:""; position:absolute; left:12px; top:-30px; bottom:-34px; width:1px;
+    background:linear-gradient(180deg,var(--ink),var(--ink-3) 50%,rgba(245,244,241,.16)); transform-origin:50% 0}
+  .ps-list li{padding:0 0 30px 50px}
+  .ps-list li:last-child{padding-bottom:0}
+  .ps-list li > i{display:none}
+  .ps-cap-m{display:block}
+}
+/* motion: the path draws, then each break point lands on it */
+.js .ps-line{transform:scaleX(0); transition:transform 1.6s cubic-bezier(.45,0,.2,1)}
+.js .ps-list::before{transform:scaleY(0); transition:transform 1.6s cubic-bezier(.45,0,.2,1)}
+.js .ps-z,.js .ps-ends .z{opacity:0; transition:opacity .6s ease 1.5s}
+.js .ps-list li > b{transform:scale(.3); opacity:0; transition:transform .5s cubic-bezier(.2,1.5,.4,1), opacity .3s ease}
+.js .ps-list li > i,.js .ps-list li > span,.js .ps-list li > strong,.js .ps-list li > p{opacity:0; transform:translateY(9px);
+  transition:opacity .6s ease, transform .65s cubic-bezier(.2,.85,.3,1)}
+.js .ps-map.on .ps-line{transform:none}
+.js .ps-map.on .ps-list::before{transform:none}
+.js .ps-map.on .ps-z,.js .ps-map.on .ps-ends .z{opacity:1}
+.js .ps-map.on li > b{transform:none; opacity:1}
+.js .ps-map.on li > i,.js .ps-map.on li > span,.js .ps-map.on li > strong,.js .ps-map.on li > p{opacity:1; transform:none}
+.js .ps-map.on li:nth-child(1) > *{transition-delay:.25s}
+.js .ps-map.on li:nth-child(2) > *{transition-delay:.6s}
+.js .ps-map.on li:nth-child(3) > *{transition-delay:.95s}
+.js .ps-map.on li:nth-child(4) > *{transition-delay:1.3s}
+@media(prefers-reduced-motion:reduce){
+  .js .ps-line,.js .ps-list::before{transform:none; transition:none}
+  .js .ps-z,.js .ps-ends .z,.js .ps-list li > *{opacity:1; transform:none; transition:none}
+}
+@media print{ .js .ps-line,.js .ps-list::before{transform:none} .js .ps-z,.js .ps-ends .z,.js .ps-list li > *{opacity:1; transform:none} .ps-list li{break-inside:avoid} }
